@@ -1,0 +1,33 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DBT_PROFILES_DIR: ${{ github.workspace }}/dbt
+      DUCKDB_PATH: ${{ github.workspace }}/warehouse/ci.duckdb
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -r requirements.txt -r requirements-dev.txt
+
+      - name: Lint
+        run: ruff check ingestion scripts airflow
+
+      - name: Unit tests
+        run: pytest -q ingestion
+
+      - name: dbt parse
+        working-directory: dbt
+        run: |
+          dbt deps
+          dbt parse

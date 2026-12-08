@@ -1,0 +1,106 @@
+name: pipeline
+
+# Ежедневно после основной сессии MOEX: загрузка → dbt build → экспорт для дашборда → dbt docs → GitHub Pages
+on:
+  schedule:
+    - cron: "20 16 * * 1-5"   # 19:20 МСК, пн–пт
+  workflow_dispatch:
+    inputs:
+      full_refresh:
+        description: "Пересобрать инкрементальные модели с нуля"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pipeline
+  cancel-in-progress: false
+
+env:
+  # Переключение на Snowflake: Settings → Variables → DBT_TARGET=snowflake + секреты SNOWFLAKE_*
+  DBT_TARGET: ${{ vars.DBT_TARGET || 'duckdb' }}
+  DUCKDB_PATH: ${{ github.workspace }}/warehouse/moex.duckdb
+  DBT_PROFILES_DIR: ${{ github.workspace }}/dbt
+  SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+  SNOWFLAKE_USER: ${{ secrets.SNOWFLAKE_USER }}
+  SNOWFLAKE_PASSWORD: ${{ secrets.SNOWFLAKE_PASSWORD }}
+  SNOWFLAKE_ROLE: ${{ vars.SNOWFLAKE_ROLE || 'TRANSFORMER' }}
+  SNOWFLAKE_WAREHOUSE: ${{ vars.SNOWFLAKE_WAREHOUSE || 'COMPUTE_XS' }}
+  SNOWFLAKE_DATABASE: ${{ vars.SNOWFLAKE_DATABASE || 'MOEX_DWH' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install
+        run: |
+          pip install -r requirements.txt
+          if [ "$DBT_TARGET" = "snowflake" ]; then pip install -r requirements-snowflake.txt; fi
+
+      # DuckDB-файл живёт между запусками в кэше: так работают инкремент и история SCD2
+      - name: Restore warehouse
+        if: env.DBT_TARGET == 'duckdb'
+        uses: actions/cache/restore@v4
+        with:
+          path: warehouse
+          key: warehouse-${{ github.run_id }}
+          restore-keys: warehouse-
+
+      - name: Ingest MOEX + RSS
+        run: python -m ingestion --sink "$DBT_TARGET"
+
+      - name: dbt deps
+        working-directory: dbt
+        run: dbt deps
+
+      - name: Source freshness
+        working-directory: dbt
+        continue-on-error: true
+        run: dbt source freshness
+
+      - name: dbt build (seeds, snapshots, models, tests)
+        working-directory: dbt
+        run: dbt build ${{ inputs.full_refresh && '--full-refresh' || '' }}
+
+      - name: Save warehouse
+        if: env.DBT_TARGET == 'duckdb'
+        uses: actions/cache/save@v4
+        with:
+          path: warehouse
+          key: warehouse-${{ github.run_id }}
+
+      - name: Export dashboard data
+        run: python scripts/export_dashboard.py --out site/data
+
+      - name: dbt docs
+        working-directory: dbt
+        run: |
+          dbt docs generate --static
+          mkdir -p ../site/docs
+          cp target/static_index.html ../site/docs/index.html
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
