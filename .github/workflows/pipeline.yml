@@ -58,6 +58,27 @@ jobs:
           key: warehouse-${{ github.run_id }}
           restore-keys: warehouse-
 
+      # Сайты Мосбиржи подписаны Russian Trusted Root CA (НУЦ Минцифры), которого нет в хранилище раннера.
+      # Добавляем корневой и выпускающий сертификаты только для загрузчика (EXTRA_CA_BUNDLE),
+      # системное хранилище не трогаем, проверку TLS не отключаем.
+      - name: Russian Trusted CA for MOEX
+        run: |
+          set -euo pipefail
+          mkdir -p certs
+          : > certs/russian_trusted_ca.pem
+          for name in russian_trusted_root_ca_pem russian_trusted_sub_ca_pem; do
+            curl -fsSL --retry 3 "https://gu-st.ru/content/lending/${name}.crt" -o "certs/${name}.raw"
+            # файл может прийти в PEM или DER — приводим к PEM
+            openssl x509 -in "certs/${name}.raw" -out "certs/${name}.pem" 2>/dev/null \
+              || openssl x509 -inform DER -in "certs/${name}.raw" -out "certs/${name}.pem"
+            subject=$(openssl x509 -in "certs/${name}.pem" -noout -subject)
+            echo "$subject"
+            openssl x509 -in "certs/${name}.pem" -noout -issuer -enddate -fingerprint -sha256
+            echo "$subject" | grep -q "Russian Trusted" || { echo "unexpected certificate"; exit 1; }
+            cat "certs/${name}.pem" >> certs/russian_trusted_ca.pem
+          done
+          echo "EXTRA_CA_BUNDLE=$PWD/certs/russian_trusted_ca.pem" >> "$GITHUB_ENV"
+
       - name: Ingest MOEX + RSS
         run: python -m ingestion --sink "$DBT_TARGET"
 

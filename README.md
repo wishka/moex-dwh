@@ -58,6 +58,20 @@ make serve    # http://localhost:8000
 
 DuckDB-файл хранится в кэше Actions между запусками, поэтому инкремент и история SCD2 работают и в демо. Кэш живёт 7 дней без обращений; если он пропал, пайплайн просто загрузит 400 дней заново.
 
+## Сертификаты
+
+С 2026 года сайты Мосбиржи (в том числе `iss.moex.com`) подписаны **Russian Trusted Root CA** — корнем НУЦ Минцифры. Его нет в стандартных хранилищах Linux, macOS и GitHub Actions, поэтому без него загрузка падает с `CERTIFICATE_VERIFY_FAILED`.
+
+Проверка TLS не отключается. Загрузчик добавляет к системным корням PEM-файл из `EXTRA_CA_BUNDLE` или, если он есть, `certs/russian_trusted_ca.pem` — только внутри своего процесса. В GitHub Actions это делает шаг `Russian Trusted CA for MOEX`: скачивает сертификаты с официального `gu-st.ru`, печатает их отпечатки в лог и проверяет, что это действительно Russian Trusted.
+
+Локально:
+
+```bash
+mkdir -p certs
+curl -fsSL https://gu-st.ru/content/lending/russian_trusted_root_ca_pem.crt  > certs/russian_trusted_ca.pem
+curl -fsSL https://gu-st.ru/content/lending/russian_trusted_sub_ca_pem.crt  >> certs/russian_trusted_ca.pem
+```
+
 ## Структура
 
 ```
