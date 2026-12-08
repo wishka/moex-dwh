@@ -1,0 +1,20 @@
+version: 2
+
+exposures:
+  - name: portfolio_dashboard
+    label: Дашборд на сайте-портфолио
+    type: dashboard
+    maturity: medium
+    description: >
+      Страница «Демо» на личном сайте. Читает JSON, который `scripts/export_dashboard.py`
+      выгружает из витрин после каждого запуска пайплайна.
+    url: https://wishka.github.io/moex-dwh/
+    depends_on:
+      - ref('mart_security_overview')
+      - ref('mart_market_daily')
+      - ref('mart_news_daily')
+      - ref('fct_daily_prices')
+      - ref('fct_news_mentions')
+    owner:
+      name: Андрей Канцев
+      email: roucke@mail.ru

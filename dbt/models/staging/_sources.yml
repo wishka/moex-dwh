@@ -1,0 +1,42 @@
+version: 2
+
+sources:
+  - name: raw
+    description: Сырые данные как их отдают источники. Только append; таблицы создаёт загрузчик `ingestion`.
+    schema: raw
+    loaded_at_field: _loaded_at
+    freshness:
+      warn_after: {count: 4, period: day}   # выходные и праздники
+      error_after: {count: 8, period: day}
+    tables:
+      - name: moex_candles
+        description: Дневные итоги торгов по бумагам режима TQBR (MOEX ISS `history`).
+        columns:
+          - name: secid
+            description: Тикер бумаги.
+            data_tests: [not_null]
+          - name: tradedate
+            description: Дата торгов.
+            data_tests: [not_null]
+          - name: close
+            description: Цена закрытия, руб.
+          - name: value
+            description: Оборот, руб.
+          - name: volume
+            description: Объём, штук.
+
+      - name: moex_securities
+        description: Справочник бумаг режима TQBR (MOEX ISS `securities`).
+
+      - name: moex_dividends
+        description: История дивидендов по бумагам (MOEX ISS `dividends`).
+
+      - name: news_articles
+        description: Новости из RSS-лент (Интерфакс, РБК).
+        freshness:
+          warn_after: {count: 2, period: day}
+          error_after: {count: 4, period: day}
+        columns:
+          - name: guid
+            description: Источник + guid записи RSS.
+            data_tests: [not_null]

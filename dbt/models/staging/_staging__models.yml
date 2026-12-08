@@ -1,0 +1,51 @@
+version: 2
+
+models:
+  - name: stg_moex__candles
+    description: Дневные свечи без дублей и дней без сделок. Грань — бумага × день.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [secid, trade_date]
+    columns:
+      - name: secid
+        data_tests: [not_null]
+      - name: trade_date
+        data_tests: [not_null]
+      - name: close_price
+        description: Цена закрытия, руб.
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range: {min_value: 0, inclusive: false}
+      - name: turnover_rub
+        description: Оборот за день, руб.
+      - name: volume_shares
+        description: Объём за день, штук.
+
+  - name: stg_moex__securities
+    description: Текущая версия справочника бумаг. Историю изменений хранит снапшот `snap_securities`.
+    columns:
+      - name: secid
+        data_tests: [unique, not_null]
+      - name: isin
+        data_tests: [not_null]
+
+  - name: stg_moex__dividends
+    description: Дивиденды по дате закрытия реестра.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [secid, record_date]
+    columns:
+      - name: dividend_per_share
+        data_tests:
+          - dbt_utils.accepted_range: {min_value: 0, inclusive: false}
+
+  - name: stg_news__articles
+    description: Новости из RSS без дублей. Время публикации — UTC.
+    columns:
+      - name: article_id
+        data_tests: [unique, not_null]
+      - name: news_source
+        data_tests:
+          - not_null
+      - name: title
+        data_tests: [not_null]

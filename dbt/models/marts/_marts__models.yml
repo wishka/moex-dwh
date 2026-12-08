@@ -1,0 +1,113 @@
+version: 2
+
+models:
+  # ---------- core: звёздная схема ----------
+  - name: dim_security
+    description: Измерение бумаг. Список и сектор — из сида, атрибуты биржи — текущая версия SCD2-снапшота.
+    columns:
+      - name: secid
+        description: Тикер, натуральный ключ.
+        data_tests: [unique, not_null]
+      - name: sector
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: ['Финансы', 'Нефть и газ', 'Металлы и добыча', 'Технологии', 'Телеком', 'Потребительский сектор', 'Транспорт']
+      - name: isin
+        description: Пусто, если бумаги нет в справочнике TQBR (делистинг).
+        data_tests:
+          - not_null: {config: {severity: warn}}
+
+  - name: dim_date
+    description: Календарь с флагом выходного дня.
+    columns:
+      - name: date_day
+        data_tests: [unique, not_null]
+
+  - name: fct_daily_prices
+    description: >
+      Факт дневных цен, грань — бумага × торговый день. Инкрементальная модель (delete+insert):
+      каждый запуск пересчитывает последние `incremental_lookback_days` дней.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [secid, trade_date]
+      - dbt_utils.expression_is_true:
+          expression: "high_price >= low_price"
+    columns:
+      - name: price_id
+        data_tests: [unique, not_null]
+      - name: secid
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('dim_security')
+              field: secid
+      - name: trade_date
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('dim_date')
+              field: date_day
+      - name: daily_return
+        description: Доходность к предыдущему торговому дню. Больше ±50% за день — повод проверить сплит или ошибку данных.
+        data_tests:
+          - dbt_utils.accepted_range:
+              min_value: -0.5
+              max_value: 0.5
+              config: {severity: warn}
+
+  - name: fct_dividends
+    description: Дивиденды по дате закрытия реестра с ценой перед отсечкой.
+    columns:
+      - name: dividend_id
+        data_tests: [unique, not_null]
+      - name: secid
+        data_tests:
+          - relationships:
+              to: ref('dim_security')
+              field: secid
+      - name: dividend_yield
+        description: Выплата / цена закрытия перед отсечкой; только для выплат в рублях.
+
+  - name: fct_news_mentions
+    description: Упоминания бумаг в новостях, грань — новость × бумага.
+    columns:
+      - name: mention_id
+        data_tests: [unique, not_null]
+      - name: secid
+        data_tests:
+          - relationships:
+              to: ref('dim_security')
+              field: secid
+
+  # ---------- reporting: витрины для дашборда ----------
+  - name: mart_security_overview
+    description: Одна строка на бумагу — всё, что показывает таблица на дашборде.
+    columns:
+      - name: secid
+        data_tests: [unique, not_null]
+      - name: close_price
+        data_tests: [not_null]
+      - name: return_ytd
+        description: Доходность с последнего закрытия прошлого года.
+      - name: volatility_30d
+        description: Годовая волатильность по дневным доходностям за 30 календарных дней (σ × √252).
+      - name: dividend_yield_ltm
+        description: Сумма рублёвых дивидендов за 12 месяцев / текущая цена.
+
+  - name: mart_market_daily
+    description: Ширина рынка и равновзвешенный индекс корзины, база 100 на первый день истории.
+    columns:
+      - name: trade_date
+        data_tests: [unique, not_null]
+      - name: equal_weight_index
+        data_tests:
+          - dbt_utils.accepted_range:
+              min_value: 0
+              inclusive: false
+
+  - name: mart_news_daily
+    description: Новости по дням и источникам.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [published_date, news_source]

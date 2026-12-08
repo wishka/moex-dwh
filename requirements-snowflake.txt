@@ -1,0 +1,2 @@
+dbt-snowflake>=1.8,<1.11
+snowflake-connector-python>=3.10,<4

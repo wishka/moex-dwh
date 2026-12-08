@@ -1,0 +1,16 @@
+[project]
+name = "moex-dwh"
+version = "1.0.0"
+description = "Хранилище рыночных данных MOEX и новостей: Python + dbt + Snowflake/DuckDB"
+requires-python = ">=3.10"
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["E501"]
+
+[tool.pytest.ini_options]
+testpaths = ["ingestion/tests"]

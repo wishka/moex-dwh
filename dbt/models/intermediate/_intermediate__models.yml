@@ -1,0 +1,17 @@
+version: 2
+
+models:
+  - name: int_news__security_mentions
+    description: >
+      Связь новость ↔ бумага. Шаблоны лежат в сиде `security_aliases` и ищутся как целые слова
+      в заголовке и анонсе (макрос `regex_contains` работает одинаково в DuckDB и Snowflake).
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [article_id, secid]
+    columns:
+      - name: article_id
+        data_tests:
+          - relationships: {to: ref('stg_news__articles'), field: article_id}
+      - name: secid
+        data_tests:
+          - relationships: {to: ref('securities_universe'), field: secid}

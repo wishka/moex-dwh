@@ -1,0 +1,46 @@
+name: moex_dwh
+version: "1.0.0"
+config-version: 2
+profile: moex_dwh
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+snapshot-paths: ["snapshots"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+target-path: target
+clean-targets: [target, dbt_packages]
+
+vars:
+  # первый день календаря dim_date
+  calendar_start: "2024-01-01"
+  # окно пересчёта инкрементального факта: биржа иногда правит последние дни
+  incremental_lookback_days: 5
+
+seeds:
+  moex_dwh:
+    +schema: seeds
+    securities_universe:
+      +column_types: {secid: varchar, name_ru: varchar, sector: varchar}
+    security_aliases:
+      +column_types: {secid: varchar, pattern: varchar}
+
+models:
+  moex_dwh:
+    staging:
+      +schema: staging
+      +materialized: view
+    intermediate:
+      +schema: intermediate
+      +materialized: view
+    marts:
+      +schema: marts
+      +materialized: table
+
+snapshots:
+  moex_dwh:
+    +target_schema: snapshots
+
+tests:
+  moex_dwh:
+    +store_failures: false

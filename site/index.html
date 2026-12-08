@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MOEX DWH — Андрей Канцев</title>
+  <style>
+    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: #0e1116; color: #e6e9ee; display: grid; place-items: center; min-height: 100vh; }
+    main { max-width: 620px; padding: 32px; }
+    h1 { font-size: 32px; letter-spacing: -.02em; margin: 0 0 12px; }
+    p { color: #8a94a6; line-height: 1.6; }
+    a { color: #4fd1a5; }
+    ul { list-style: none; padding: 0; display: grid; gap: 10px; margin-top: 24px; }
+    li a { display: block; padding: 14px 16px; border: 1px solid #262e3a; border-radius: 10px; background: #181e27; color: #e6e9ee; text-decoration: none; }
+    li a:hover { border-color: #4fd1a5; }
+    code { font-family: ui-monospace, Menlo, monospace; font-size: 13px; color: #8a94a6; }
+    #meta { font-family: ui-monospace, Menlo, monospace; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>MOEX DWH</h1>
+    <p>Хранилище рыночных данных Мосбиржи и новостей: Python → raw → dbt (staging → marts) → дашборд. Пересобирается автоматически каждый торговый день.</p>
+    <p id="meta">Загрузка статуса…</p>
+    <ul>
+      <li><a href="docs/">dbt docs — модели, тесты, граф зависимостей →</a></li>
+      <li><a href="https://github.com/wishka/moex-dwh">Исходный код на GitHub →</a></li>
+      <li><a href="data/meta.json"><code>data/*.json</code> — выгрузки витрин для дашборда</a></li>
+    </ul>
+  </main>
+  <script>
+    fetch("data/meta.json").then(r => r.json()).then(m => {
+      const t = m.dbt && m.dbt.tests ? Object.entries(m.dbt.tests).map(([k, v]) => `${k}: ${v}`).join(", ") : "—";
+      document.getElementById("meta").textContent =
+        `Обновлено ${new Date(m.built_at).toLocaleString("ru-RU")} · торги на ${m.last_trade_date} · ${m.warehouse} · тесты: ${t}`;
+    }).catch(() => { document.getElementById("meta").textContent = "Данные появятся после первого запуска пайплайна."; });
+  </script>
+</body>
+</html>

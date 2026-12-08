@@ -1,0 +1,23 @@
+# Локальный Airflow одной командой: docker compose -f airflow/docker-compose.yml up
+# UI: http://localhost:8080 (логин admin, пароль — в логе контейнера или airflow/standalone_admin_password.txt)
+services:
+  airflow:
+    image: apache/airflow:2.10.5-python3.11
+    command: standalone
+    ports:
+      - "8080:8080"
+    environment:
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__DAGS_FOLDER: /opt/moex-dwh/airflow/dags
+      MOEX_DWH_HOME: /opt/moex-dwh
+      DBT_TARGET: ${DBT_TARGET:-duckdb}
+      SNOWFLAKE_ACCOUNT: ${SNOWFLAKE_ACCOUNT:-}
+      SNOWFLAKE_USER: ${SNOWFLAKE_USER:-}
+      SNOWFLAKE_PASSWORD: ${SNOWFLAKE_PASSWORD:-}
+      _PIP_ADDITIONAL_REQUIREMENTS: "dbt-core>=1.8,<1.11 dbt-duckdb>=1.8,<1.11 duckdb>=1.1,<2"
+    volumes:
+      - ..:/opt/moex-dwh
+      - airflow-home:/opt/airflow
+
+volumes:
+  airflow-home:

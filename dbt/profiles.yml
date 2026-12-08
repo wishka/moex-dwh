@@ -1,0 +1,23 @@
+# Секретов здесь нет: всё берётся из переменных окружения.
+# DBT_TARGET=duckdb (по умолчанию, бесплатно, для демо и CI) или snowflake (прод).
+moex_dwh:
+  target: "{{ env_var('DBT_TARGET', 'duckdb') }}"
+  outputs:
+    duckdb:
+      type: duckdb
+      path: "{{ env_var('DUCKDB_PATH', '../warehouse/moex.duckdb') }}"
+      schema: main
+      threads: 4
+
+    snowflake:
+      type: snowflake
+      account: "{{ env_var('SNOWFLAKE_ACCOUNT', 'not-set') }}"
+      user: "{{ env_var('SNOWFLAKE_USER', 'not-set') }}"
+      password: "{{ env_var('SNOWFLAKE_PASSWORD', '') }}"
+      role: "{{ env_var('SNOWFLAKE_ROLE', 'TRANSFORMER') }}"
+      warehouse: "{{ env_var('SNOWFLAKE_WAREHOUSE', 'COMPUTE_XS') }}"
+      database: "{{ env_var('SNOWFLAKE_DATABASE', 'MOEX_DWH') }}"
+      schema: analytics
+      threads: 8
+      client_session_keep_alive: false
+      query_tag: moex_dwh
